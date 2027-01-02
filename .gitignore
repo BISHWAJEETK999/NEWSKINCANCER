@@ -1,0 +1,66 @@
+﻿
+# ==============================
+# Node.js / Frontend
+# ==============================
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+npm-debug.log*
+
+# ==============================
+# Python / AI Model
+# ==============================
+venv/
+.venv/
+**/venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# Exclude bundled JDK
+python-ai/oracleJdk-27/
+
+# ==============================
+# Java / Maven
+# ==============================
+**/target/
+*.class
+*.jar
+*.war
+
+# ==============================
+# Secrets / Environment
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Logs / Temporary Files
+# ==============================
+*.log
+*.tmp
+*.bak
+
+# ==============================
+# Operating System
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# IDE
+# ==============================
+.vscode/
+.idea/
+
+# ==============================
+# Python cache
+# ==============================
+*.pyc
