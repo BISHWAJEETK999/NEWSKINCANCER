@@ -1,10 +1,13 @@
+
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-// Serves the vanilla HTML/CSS/JS frontend and proxies /api to the local
-// Java Spring Boot backend (default port 8000) during development.
+const projectRoot = fileURLToPath(new URL(".", import.meta.url));
+
 export default defineConfig({
-  root: "frontend",
+  root: resolve(projectRoot, "frontend"),
+
   server: {
     port: 5173,
     proxy: {
@@ -14,17 +17,19 @@ export default defineConfig({
       },
     },
   },
+
   build: {
-    outDir: "../dist",
+    outDir: resolve(projectRoot, "dist"),
     emptyOutDir: true,
+
     rollupOptions: {
       input: {
-        index: resolve(__dirname, "frontend/index.html"),
-        analyze: resolve(__dirname, "frontend/analyze.html"),
-        history: resolve(__dirname, "frontend/history.html"),
-        about: resolve(__dirname, "frontend/about.html"),
-        technology: resolve(__dirname, "frontend/technology.html"),
-        privacy: resolve(__dirname, "frontend/privacy.html"),
+        index: resolve(projectRoot, "frontend/index.html"),
+        analyze: resolve(projectRoot, "frontend/analyze.html"),
+        history: resolve(projectRoot, "frontend/history.html"),
+        about: resolve(projectRoot, "frontend/about.html"),
+        technology: resolve(projectRoot, "frontend/technology.html"),
+        privacy: resolve(projectRoot, "frontend/privacy.html"),
       },
     },
   },
