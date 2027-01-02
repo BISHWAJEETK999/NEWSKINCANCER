@@ -7,10 +7,8 @@
 const CONFIG = window.DERMA_CONFIG || {};
 
 const CANDIDATE_BASES = [
-  CONFIG.API_BASE,
-  "http://localhost:8000",
-  ""
-].filter((v, i, a) => v !== undefined && a.indexOf(v) === i);
+  CONFIG.API_BASE
+].filter(Boolean);
 
 let resolvedBase = null;
 let backendProbed = false;
@@ -146,7 +144,7 @@ async function probeBackend() {
   for (const base of CANDIDATE_BASES) {
     try {
       const res = await fetch(base + "/api/health", {
-        signal: AbortSignal.timeout(5000)
+        signal: AbortSignal.timeout(15000)
       });
 
       if (res.ok) {
@@ -155,8 +153,10 @@ async function probeBackend() {
         console.log("Backend connected:", base);
         return true;
       }
+
+      console.error("Backend health check failed:", res.status, base);
     } catch (e) {
-      console.log("Backend probe failed:", base, e.message);
+      console.error("Backend probe failed:", base, e.message);
     }
   }
 
@@ -169,7 +169,9 @@ async function apiPredict(file) {
   const isConnected = await probeBackend();
 
   if (!isConnected || resolvedBase === null) {
-    throw new Error("Backend service is not available. Please check that the Java backend is running on port 8000.");
+    throw new Error(
+      "The deployed Java backend could not be reached. Please check the backend URL, CORS configuration and /api/health endpoint."
+    );
   }
 
   const form = new FormData();
@@ -294,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initFaq();
   initFooterYear();
 
-  // Check backend availability when the page loads.
+  // Check the deployed Java backend when the page loads.
   probeBackend();
 });
 
