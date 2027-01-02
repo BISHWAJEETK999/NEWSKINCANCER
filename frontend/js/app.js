@@ -13,21 +13,6 @@ const CANDIDATE_BASES = [
 let resolvedBase = null;
 let backendProbed = false;
 
-/* ---------- Supabase (history fallback + persistence) ---------- */
-let supabaseClient = null;
-
-function getSupabase() {
-  if (supabaseClient) return supabaseClient;
-
-  const url = CONFIG.SUPABASE_URL || import.meta?.env?.VITE_SUPABASE_URL;
-  const key = CONFIG.SUPABASE_ANON_KEY || import.meta?.env?.VITE_SUPABASE_ANON_KEY;
-
-  if (!url || !key || !window.supabase) return null;
-
-  supabaseClient = window.supabase.createClient(url, key);
-  return supabaseClient;
-}
-
 /* ---------- Icons (Lucide SVG paths) ---------- */
 const ICONS = {
   scan: '<line x1="3" y1="7" x2="7" y2="7"/><line x1="17" y1="7" x2="21" y2="7"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="21" y2="17"/>',
@@ -212,81 +197,121 @@ async function apiPredict(file) {
 }
 
 /* ============================================================
-   Prediction history — Supabase cloud database
+   Prediction history — Java Backend + MySQL
    ============================================================ */
 
+function getApiBase() {
+  return resolvedBase || CONFIG.API_BASE;
+}
+
 async function savePrediction(result) {
-  const sb = getSupabase();
+  try {
+    const response = await fetch(getApiBase() + "/api/history", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        predictedClass: result.predicted_class,
+        confidenceScore: Number(result.confidence_score),
+        allClassProbabilities: result.all_class_probabilities || {},
+        predictionStatus: result.prediction_status || "success"
+      })
+    });
 
-  if (!sb) {
-    return {
-      saved: false,
-      reason: "Cloud history is not configured."
-    };
-  }
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(message || "Could not save prediction.");
+    }
 
-  const { error } = await sb.from("prediction_history").insert({
-    predicted_class: result.predicted_class,
-    confidence_score: result.confidence_score,
-    model_scores: result.all_class_probabilities,
-    model_status: result.prediction_status,
-    patient_name: result.patient?.patient_name || null,
-    patient_age: result.patient?.patient_age || null,
-    patient_gender: result.patient?.patient_gender || null,
-    patient_notes: result.patient?.patient_notes || null
-  });
+    return { saved: true };
 
-  if (error) {
+  } catch (error) {
+    console.error("MySQL history save error:", error);
+
     return {
       saved: false,
       reason: error.message
     };
   }
-
-  return { saved: true };
 }
 
 async function getHistory() {
-  const sb = getSupabase();
+  try {
+    const response = await fetch(getApiBase() + "/api/history");
 
-  if (!sb) {
+    if (!response.ok) {
+      throw new Error(
+        "History API returned status " + response.status
+      );
+    }
+
+    const records = await response.json();
+
+    const data = records.map(row => {
+      let probabilities = {};
+
+      try {
+        probabilities = typeof row.modelScores === "string"
+          ? JSON.parse(row.modelScores)
+          : (row.modelScores || {});
+      } catch (error) {
+        probabilities = {};
+      }
+
+      return {
+        id: row.id,
+        predicted_class: row.predictedClass,
+        confidence_score: Number(row.confidenceScore),
+        all_class_probabilities: probabilities,
+        created_at: row.createdAt,
+        patient_name: null,
+        patient_age: null,
+        patient_gender: null
+      };
+    });
+
     return {
-      data: [],
-      source: "unconfigured"
+      data,
+      source: "mysql"
     };
-  }
 
-  const { data, error } = await sb
-    .from("prediction_history")
-    .select("id, predicted_class, confidence_score, model_scores, created_at, patient_name, patient_age, patient_gender")
-    .order("created_at", { ascending: false })
-    .limit(50);
+  } catch (error) {
+    console.error("MySQL history loading error:", error);
 
-  if (error) {
     return {
       data: [],
       source: "error",
       error: error.message
     };
   }
-
-  return {
-    data: data || [],
-    source: "cloud"
-  };
 }
 
 async function deletePrediction(id) {
-  const sb = getSupabase();
+  try {
+    const response = await fetch(
+      getApiBase() + "/api/history/" + encodeURIComponent(id),
+      {
+        method: "DELETE"
+      }
+    );
 
-  if (!sb) return { ok: false };
+    if (!response.ok) {
+      throw new Error(
+        "Could not delete record. Status: " + response.status
+      );
+    }
 
-  const { error } = await sb
-    .from("prediction_history")
-    .delete()
-    .eq("id", id);
+    return { ok: true };
 
-  return { ok: !error };
+  } catch (error) {
+    console.error("MySQL history delete error:", error);
+
+    return {
+      ok: false,
+      reason: error.message
+    };
+  }
 }
 
 /* ---------- Shared boot ---------- */
